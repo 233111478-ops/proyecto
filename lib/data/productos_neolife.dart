@@ -7,7 +7,7 @@ const List<Producto> productosNeoLife = [
     funcion: 'Complementar la alimentacion diaria.',
     propiedades: 'Producto con nutrientes para complementar la dieta.',
     precio: 450.00,
-    imagen: 'assets/images/productos/neolifeshake.png',
+    imagen: 'img/productos/neolifeshake.png',
     categorias: ['Digestión'],
   ),
   Producto(
@@ -18,7 +18,7 @@ const List<Producto> productosNeoLife = [
         'Complementar la alimentacion con ingredientes derivados de granos.',
     propiedades: 'Contiene concentrados de granos.',
     precio: 620.00,
-    imagen: 'assets/images/productos/treenen.png',
+    imagen: 'img/productos/treenen.png',
     categorias: ['Defensas'],
   ),
   Producto(
@@ -27,7 +27,7 @@ const List<Producto> productosNeoLife = [
     funcion: 'Aportar cultivos probioticos.',
     propiedades: 'Contiene cultivos bacterianos.',
     precio: 390.00,
-    imagen: 'assets/images/productos/acidophilus.png',
+    imagen: 'img/productos/acidophilus.png',
     categorias: ['Digestión', 'Defensas'],
   ),
   Producto(
@@ -36,7 +36,7 @@ const List<Producto> productosNeoLife = [
     funcion: 'Complementar el consumo diario de fibra.',
     propiedades: 'Contiene ingredientes que aportan fibra alimentaria.',
     precio: 350.00,
-    imagen: 'assets/images/productos/fibra.png',
+    imagen: 'img/productos/fibra.png',
     categorias: ['Digestión'],
   ),
   Producto(
@@ -45,7 +45,7 @@ const List<Producto> productosNeoLife = [
     funcion: 'Complementar la alimentacion con coenzima Q10.',
     propiedades: 'Contiene coenzima Q10.',
     precio: 580.00,
-    imagen: 'assets/images/productos/coq10.png',
+    imagen: 'img/productos/coq10.png',
     categorias: ['Defensas'],
   ),
   Producto(
@@ -54,7 +54,7 @@ const List<Producto> productosNeoLife = [
     funcion: 'Aportar nutrientes como complemento de la dieta.',
     propiedades: 'Su composicion debe consultarse en la etiqueta del producto.',
     precio: 490.00,
-    imagen: 'assets/images/productos/formula_iv.png',
+    imagen: 'img/productos/formula_iv.png',
     categorias: ['Defensas'],
   ),
 ];
