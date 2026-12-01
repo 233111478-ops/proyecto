@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'package:biophysique/core/theme.dart';
+import 'package:biophysique/features/auth/auth_service.dart';
 
 import 'onboarding_screen.dart';
 
@@ -21,6 +23,11 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _irAlOnboarding() async {
     await Future.delayed(const Duration(seconds: 3));
     if (!mounted) return;
+    // Si ya hay sesión abierta (Firebase la recuerda), va directo al home.
+    if (context.read<AuthService>().haySesion) {
+      Navigator.pushReplacementNamed(context, '/home');
+      return;
+    }
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (context) => const OnboardingScreen()),

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'package:biophysique/core/theme.dart';
 import 'package:biophysique/core/widgets/carrito_icono.dart';
 import 'package:biophysique/core/widgets/custom_button.dart';
+import 'package:biophysique/features/auth/auth_service.dart';
+import 'package:biophysique/features/carrito/carrito.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -55,8 +58,54 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  /// Fondo blanco circular con sombra para los íconos del encabezado.
+  Widget _botonCircular({required Widget child}) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  Future<void> _confirmarCerrarSesion(BuildContext context) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cerrar sesión'),
+        content: const Text('¿Seguro que quieres salir de tu cuenta?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Salir'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !context.mounted) return;
+
+    context.read<Carrito>().vaciar();
+    await context.read<AuthService>().cerrarSesion();
+    if (!context.mounted) return;
+    Navigator.pushNamedAndRemoveUntil(context, '/login', (ruta) => false);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final usuario = context.watch<AuthService>().usuarioActual;
+
     return Scaffold(
       body: Container(
         width: double.infinity,
@@ -73,24 +122,48 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Encabezado: logo y carrito
+                // Encabezado: logo, saludo, carrito y cerrar sesión
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Image.asset('img/logo.png', height: 36),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.06),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
+                    Image.asset('img/logo.png', height: 40),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Bienvenido,',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textoSecundario,
+                            ),
+                          ),
+                          Text(
+                            usuario?.nombre ?? 'Invitado',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textoPrincipal,
+                            ),
                           ),
                         ],
                       ),
+                    ),
+                    _botonCircular(
                       child: CarritoIcono(color: AppColors.primario),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    _botonCircular(
+                      child: IconButton(
+                        tooltip: 'Cerrar sesión',
+                        icon: const Icon(
+                          Icons.logout,
+                          color: AppColors.primario,
+                        ),
+                        onPressed: () => _confirmarCerrarSesion(context),
+                      ),
                     ),
                   ],
                 ),
