@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:biophysique/core/theme.dart';
 import 'package:biophysique/core/widgets/custom_button.dart';
 
-import 'home_screen.dart';
+import 'package:biophysique/features/auth/login_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -29,7 +29,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (_esUltima) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const HomeScreen()),
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
       );
     } else {
       _controller.nextPage(
