@@ -4,8 +4,14 @@ class Usuario {
   final String uid;
   final String nombre;
   final String correo;
+  final bool esAdministrador;
 
-  const Usuario({required this.uid, required this.nombre, required this.correo});
+  const Usuario({
+    required this.uid,
+    required this.nombre,
+    required this.correo,
+    this.esAdministrador = false,
+  });
 
   /// Solo el primer nombre, para saludos cortos.
   String get primerNombre {
@@ -15,9 +21,14 @@ class Usuario {
 
   Map<String, dynamic> toMap() => {'nombre': nombre, 'correo': correo};
 
-  factory Usuario.fromMap(String uid, Map<String, dynamic> datos) {
+  factory Usuario.fromMap(
+    String uid,
+    Map<String, dynamic> datos, {
+    bool esAdministrador = false,
+  }) {
     return Usuario(
       uid: uid,
+      esAdministrador: esAdministrador,
       nombre: (datos['nombre'] ?? '') as String,
       correo: (datos['correo'] ?? '') as String,
     );

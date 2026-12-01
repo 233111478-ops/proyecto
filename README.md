@@ -59,3 +59,28 @@ lib/
 ├── data/        # Repositorio abstracto e implementación local con datos de prueba
 └── main.dart    # Punto de entrada, registro de Providers y navegación
 ```
+# Administración de productos
+
+Inicia sesión con una cuenta cuyo documento `admins/{uid}` tenga `rol: "admin"`.
+En el catálogo aparece **Añadir producto** y el menú de cada tarjeta permite
+**Editar producto** o **Eliminar producto** (con confirmación). El formulario
+acepta imágenes por URL o rutas de los recursos existentes; la imagen es opcional.
+
+Se mantiene la separación entre modelos, repositorios, pantallas y Provider.
+`ProductoRepositoryFirebase` guarda los cambios en la colección `productos` y
+los combina con el catálogo inicial. Las bajas se guardan como marcas
+`eliminado: true`, para que los productos iniciales no reaparezcan al reiniciar.
+`ProductoRepositoryLocal` permite probar el mismo contrato en memoria.
+
+Antes de utilizar esta versión contra Firebase, revisa e integra `firestore.rules`
+con las reglas que ya estén publicadas y despliega las reglas resultantes:
+
+```sh
+firebase deploy --only firestore:rules --project biophysique-1ce91
+```
+
+Las reglas permiten consultar productos y reservan sus escrituras al rol existente
+en `admins`. Los clientes no pueden otorgarse ese rol. Subir el código a GitHub
+no publica las reglas de Firebase. Las pruebas automatizadas usan el repositorio
+local; para comprobar la integración, inicia sesión con un administrador y con
+un cliente, y verifica que los cambios persisten al volver a abrir el catálogo.

@@ -1,4 +1,5 @@
 class Producto {
+  final String id;
   final String nombre;
   final String descripcion;
   final String funcion;
@@ -8,6 +9,7 @@ class Producto {
   final List<String> categorias;
 
   const Producto({
+    this.id = '',
     required this.nombre,
     required this.descripcion,
     required this.funcion,
@@ -16,4 +18,29 @@ class Producto {
     required this.imagen,
     this.categorias = const [],
   });
+
+  // Los productos iniciales conservan su identidad aunque cambie su nombre.
+  String get clave =>
+      id.isEmpty ? 'inicial-${Uri.encodeComponent(nombre)}' : id;
+
+  Map<String, dynamic> toMap() => {
+    'nombre': nombre,
+    'descripcion': descripcion,
+    'funcion': funcion,
+    'propiedades': propiedades,
+    'precio': precio,
+    'imagen': imagen,
+    'categorias': categorias,
+  };
+
+  factory Producto.fromMap(String id, Map<String, dynamic> datos) => Producto(
+    id: id,
+    nombre: datos['nombre'] as String,
+    descripcion: datos['descripcion'] as String,
+    funcion: datos['funcion'] as String,
+    propiedades: datos['propiedades'] as String,
+    precio: (datos['precio'] as num).toDouble(),
+    imagen: datos['imagen'] as String,
+    categorias: List<String>.from(datos['categorias'] as List),
+  );
 }

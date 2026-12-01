@@ -7,6 +7,11 @@ import 'package:biophysique/data/producto_repository.dart';
 import 'package:biophysique/features/catalogo/detalle_producto_screen.dart';
 import 'package:biophysique/models/producto.dart';
 
+import '../auth/auth_service.dart';
+import '../carrito/carrito.dart';
+import 'producto_form_screen.dart';
+import '../../core/widgets/producto_imagen.dart';
+
 class CatalogoScreen extends StatefulWidget {
   final String? categoriaInicial;
 
@@ -24,7 +29,8 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     'Articulaciones',
   ];
 
-  late final Future<List<Producto>> _productos;
+  late Future<List<Producto>> _productos;
+  bool _eliminando = false;
   String busqueda = '';
   String? categoriaSeleccionada;
 
@@ -33,6 +39,78 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     super.initState();
     categoriaSeleccionada = widget.categoriaInicial;
     _productos = context.read<ProductoRepository>().obtenerProductos();
+  }
+
+  void _recargar() {
+    setState(() {
+      _productos = context.read<ProductoRepository>().obtenerProductos();
+    });
+  }
+
+  Future<void> _abrirFormulario([Producto? producto]) async {
+    final guardado = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => ProductoFormScreen(producto: producto)),
+    );
+    if (mounted && guardado == true) {
+      _recargar();
+      ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('Producto guardado')));
+    }
+  }
+
+  Future<void> _eliminar(Producto producto) async {
+    if (_eliminando) return;
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eliminar producto'),
+        content: Text('¿Eliminar "${producto.nombre}" del catálogo?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmado != true) return;
+    if (context.read<AuthService>().usuarioActual?.esAdministrador != true) {
+      return;
+    }
+    setState(() {
+      _eliminando = true;
+    });
+    try {
+      await context.read<ProductoRepository>().eliminarProducto(producto);
+      if (!mounted) return;
+      context.read<Carrito>().eliminar(producto);
+      _recargar();
+      ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('Producto eliminado')));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No se pudo eliminar. Revisa tu conexión y los permisos.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _eliminando = false;
+        });
+      }
+    }
   }
 
   List<Producto> _filtrar(List<Producto> productos) {
@@ -86,17 +164,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.sm),
-                child: Image.asset(
-                  producto.imagen,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const Icon(
-                      Icons.inventory_2_outlined,
-                      size: 65,
-                      color: AppColors.primario,
-                    );
-                  },
-                ),
+                child: ProductoImagen(producto.imagen),
               ),
             ),
             Padding(
@@ -121,6 +189,28 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
+                  if (context
+                          .watch<AuthService>()
+                          .usuarioActual
+                          ?.esAdministrador ==
+                      true)
+                    PopupMenuButton<String>(
+                      tooltip: 'Administrar ${producto.nombre}',
+                      enabled: !_eliminando,
+                      onSelected: (opcion) => opcion == 'editar'
+                          ? _abrirFormulario(producto)
+                          : _eliminar(producto),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'editar',
+                          child: Text('Editar producto'),
+                        ),
+                        PopupMenuItem(
+                          value: 'eliminar',
+                          child: Text('Eliminar producto'),
+                        ),
+                      ],
+                    ),
                   const SizedBox(height: AppSpacing.xs),
                   const Text(
                     'Ver detalles',
@@ -145,6 +235,14 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
         title: const Text('Catálogo NeoLife'),
         actions: [CarritoIcono()],
       ),
+      floatingActionButton:
+          context.watch<AuthService>().usuarioActual?.esAdministrador == true
+          ? FloatingActionButton.extended(
+              onPressed: () => _abrirFormulario(),
+              icon: const Icon(Icons.add),
+              label: const Text('Añadir producto'),
+            )
+          : null,
       body: Column(
         children: [
           Padding(
@@ -186,8 +284,17 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
-                  return const Center(
-                    child: Text('No se pudieron cargar los productos'),
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('No se pudieron cargar los productos'),
+                        TextButton(
+                          onPressed: _recargar,
+                          child: const Text('Reintentar'),
+                        ),
+                      ],
+                    ),
                   );
                 }
 
@@ -209,7 +316,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                     maxCrossAxisExtent: 220,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    childAspectRatio: 0.68,
+                    childAspectRatio: 0.55,
                   ),
                   itemCount: productosFiltrados.length,
                   itemBuilder: (context, index) =>

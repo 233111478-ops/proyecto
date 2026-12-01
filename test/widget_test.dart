@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:biophysique/data/auth_repository_local.dart';
+import 'package:biophysique/features/auth/auth_service.dart';
 
 import 'package:biophysique/features/carrito/carrito.dart';
 import 'package:biophysique/data/producto_repository.dart';
@@ -12,6 +14,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          ChangeNotifierProvider(create: (_) => AuthService(AuthRepositoryLocal())),
           Provider<ProductoRepository>(
             create: (_) => ProductoRepositoryLocal(),
           ),

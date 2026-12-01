@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/producto_imagen.dart';
+
 import 'package:provider/provider.dart';
 
 import 'package:biophysique/core/theme.dart';
@@ -85,17 +88,7 @@ class DetalleProductoScreen extends StatelessWidget {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Image.asset(
-                producto.imagen,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) {
-                  return const Icon(
-                    Icons.inventory_2_outlined,
-                    size: 100,
-                    color: AppColors.primario,
-                  );
-                },
-              ),
+              child: ProductoImagen(producto.imagen),
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(

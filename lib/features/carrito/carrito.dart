@@ -24,7 +24,7 @@ class Carrito extends ChangeNotifier {
   double get total => _items.fold(0.0, (suma, item) => suma + item.subtotal);
 
   int _indice(Producto producto) =>
-      _items.indexWhere((item) => item.producto.nombre == producto.nombre);
+      _items.indexWhere((item) => item.producto.clave == producto.clave);
 
   void agregar(Producto producto, {int cantidad = 1}) {
     final i = _indice(producto);
@@ -50,7 +50,7 @@ class Carrito extends ChangeNotifier {
   }
 
   void eliminar(Producto producto) {
-    _items.removeWhere((item) => item.producto.nombre == producto.nombre);
+    _items.removeWhere((item) => item.producto.clave == producto.clave);
     notifyListeners();
   }
 
