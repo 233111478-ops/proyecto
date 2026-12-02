@@ -6,7 +6,7 @@ import 'package:biophysique/core/theme.dart';
 import 'package:biophysique/data/auth_repository.dart';
 import 'package:biophysique/data/auth_repository_firebase.dart';
 import 'package:biophysique/data/producto_repository.dart';
-import 'package:biophysique/data/producto_repository_local.dart';
+import 'package:biophysique/data/producto_repository_firebase.dart';
 import 'package:biophysique/features/auth/auth_service.dart';
 import 'package:biophysique/features/auth/login_screen.dart';
 import 'package:biophysique/features/auth/registro_screen.dart';
@@ -20,14 +20,14 @@ import 'package:biophysique/firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   runApp(
     MultiProvider(
       providers: [
-        Provider<ProductoRepository>(create: (_) => ProductoRepositoryLocal()),
+        Provider<ProductoRepository>(
+          create: (_) => ProductoRepositoryFirebase(),
+        ),
         ChangeNotifierProvider(create: (_) => Carrito()),
         // Para volver al modo local: AuthRepositoryLocal()
         Provider<AuthRepository>(create: (_) => AuthRepositoryFirebase()),

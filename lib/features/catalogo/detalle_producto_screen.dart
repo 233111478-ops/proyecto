@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/producto_imagen.dart';
+import '../auth/auth_service.dart';
+
 import 'package:provider/provider.dart';
 
 import 'package:biophysique/core/theme.dart';
@@ -6,10 +10,47 @@ import 'package:biophysique/core/widgets/carrito_icono.dart';
 import 'package:biophysique/features/carrito/carrito.dart';
 import 'package:biophysique/models/producto.dart';
 
-class DetalleProductoScreen extends StatelessWidget {
+class DetalleProductoScreen extends StatefulWidget {
   final Producto producto;
+  final Future<Producto?> Function(Producto) onEditar;
+  final Future<bool> Function(Producto) onEliminar;
 
-  const DetalleProductoScreen({super.key, required this.producto});
+  const DetalleProductoScreen({
+    super.key,
+    required this.producto,
+    required this.onEditar,
+    required this.onEliminar,
+  });
+
+  @override
+  State<DetalleProductoScreen> createState() => _DetalleProductoScreenState();
+}
+
+class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
+  late Producto producto = widget.producto;
+  bool _procesando = false;
+
+  Future<void> _editar() async {
+    setState(() => _procesando = true);
+    try {
+      final actualizado = await widget.onEditar(producto);
+      if (mounted && actualizado != null) {
+        setState(() => producto = actualizado);
+      }
+    } finally {
+      if (mounted) setState(() => _procesando = false);
+    }
+  }
+
+  Future<void> _eliminar() async {
+    setState(() => _procesando = true);
+    try {
+      final eliminado = await widget.onEliminar(producto);
+      if (mounted && eliminado) Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => _procesando = false);
+    }
+  }
 
   void _agregarAlCarrito(BuildContext context) {
     context.read<Carrito>().agregar(producto);
@@ -63,7 +104,7 @@ class DetalleProductoScreen extends StatelessWidget {
             AppSpacing.md,
           ),
           child: ElevatedButton.icon(
-            onPressed: () => _agregarAlCarrito(context),
+            onPressed: _procesando ? null : () => _agregarAlCarrito(context),
             icon: const Icon(Icons.add_shopping_cart),
             label: const Text(
               'Agregar al carrito',
@@ -77,6 +118,29 @@ class DetalleProductoScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (context.watch<AuthService>().usuarioActual?.esAdministrador ==
+                true)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    iconSize: 36,
+                    padding: const EdgeInsets.all(12),
+                    tooltip: 'Editar producto',
+                    onPressed: _procesando ? null : _editar,
+                    icon: const Icon(Icons.edit_outlined),
+                    color: AppColors.primario,
+                  ),
+                  IconButton(
+                    iconSize: 36,
+                    padding: const EdgeInsets.all(12),
+                    tooltip: 'Eliminar producto',
+                    onPressed: _procesando ? null : _eliminar,
+                    icon: const Icon(Icons.delete_outline),
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ],
+              ),
             Container(
               height: 230,
               width: double.infinity,
@@ -85,17 +149,7 @@ class DetalleProductoScreen extends StatelessWidget {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Image.asset(
-                producto.imagen,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) {
-                  return const Icon(
-                    Icons.inventory_2_outlined,
-                    size: 100,
-                    color: AppColors.primario,
-                  );
-                },
-              ),
+              child: ProductoImagen(producto.imagen),
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(

@@ -7,6 +7,11 @@ import 'package:biophysique/data/producto_repository.dart';
 import 'package:biophysique/features/catalogo/detalle_producto_screen.dart';
 import 'package:biophysique/models/producto.dart';
 
+import '../auth/auth_service.dart';
+import '../carrito/carrito.dart';
+import 'producto_form_screen.dart';
+import '../../core/widgets/producto_imagen.dart';
+
 class CatalogoScreen extends StatefulWidget {
   final String? categoriaInicial;
 
@@ -24,7 +29,8 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     'Articulaciones',
   ];
 
-  late final Future<List<Producto>> _productos;
+  late Future<List<Producto>> _productos;
+  bool _eliminando = false;
   String busqueda = '';
   String? categoriaSeleccionada;
 
@@ -33,6 +39,89 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     super.initState();
     categoriaSeleccionada = widget.categoriaInicial;
     _productos = context.read<ProductoRepository>().obtenerProductos();
+  }
+
+  void _recargar() {
+    setState(() {
+      _productos = context.read<ProductoRepository>().obtenerProductos();
+    });
+  }
+
+  Future<Producto?> _abrirFormulario([Producto? producto]) async {
+    final guardado = await Navigator.push<Producto>(
+      context,
+      MaterialPageRoute(builder: (_) => ProductoFormScreen(producto: producto)),
+    );
+    if (mounted && guardado != null) {
+      _recargar();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Producto guardado')));
+    }
+    return guardado;
+  }
+
+  Future<bool> _eliminar(Producto producto) async {
+    if (_eliminando) return false;
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: Icon(
+          Icons.delete_outline,
+          color: Theme.of(context).colorScheme.error,
+        ),
+        title: const Text('Eliminar producto'),
+        content: Text('¿Eliminar "${producto.nombre}" del catálogo?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton.icon(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmado != true) return false;
+    if (context.read<AuthService>().usuarioActual?.esAdministrador != true) {
+      return false;
+    }
+    setState(() {
+      _eliminando = true;
+    });
+    try {
+      await context.read<ProductoRepository>().eliminarProducto(producto);
+      if (!mounted) return false;
+      context.read<Carrito>().eliminar(producto);
+      _recargar();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Producto eliminado')));
+      return true;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No se pudo eliminar. Revisa tu conexión y los permisos.',
+            ),
+          ),
+        );
+      }
+      return false;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _eliminando = false;
+        });
+      }
+    }
   }
 
   List<Producto> _filtrar(List<Producto> productos) {
@@ -77,7 +166,11 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => DetalleProductoScreen(producto: producto),
+              builder: (context) => DetalleProductoScreen(
+                producto: producto,
+                onEditar: _abrirFormulario,
+                onEliminar: _eliminar,
+              ),
             ),
           );
         },
@@ -86,17 +179,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.sm),
-                child: Image.asset(
-                  producto.imagen,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const Icon(
-                      Icons.inventory_2_outlined,
-                      size: 65,
-                      color: AppColors.primario,
-                    );
-                  },
-                ),
+                child: ProductoImagen(producto.imagen),
               ),
             ),
             Padding(
@@ -121,6 +204,32 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
+                  if (context
+                          .watch<AuthService>()
+                          .usuarioActual
+                          ?.esAdministrador ==
+                      true)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        IconButton(
+                          tooltip: 'Editar producto',
+                          onPressed: _eliminando
+                              ? null
+                              : () => _abrirFormulario(producto),
+                          icon: const Icon(Icons.edit_outlined),
+                          color: AppColors.primario,
+                        ),
+                        IconButton(
+                          tooltip: 'Eliminar producto',
+                          onPressed: _eliminando
+                              ? null
+                              : () => _eliminar(producto),
+                          icon: const Icon(Icons.delete_outline),
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ],
+                    ),
                   const SizedBox(height: AppSpacing.xs),
                   const Text(
                     'Ver detalles',
@@ -145,6 +254,14 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
         title: const Text('Catálogo NeoLife'),
         actions: [CarritoIcono()],
       ),
+      floatingActionButton:
+          context.watch<AuthService>().usuarioActual?.esAdministrador == true
+          ? FloatingActionButton.extended(
+              onPressed: () => _abrirFormulario(),
+              icon: const Icon(Icons.add),
+              label: const Text('Añadir producto'),
+            )
+          : null,
       body: Column(
         children: [
           Padding(
@@ -186,8 +303,17 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
-                  return const Center(
-                    child: Text('No se pudieron cargar los productos'),
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('No se pudieron cargar los productos'),
+                        TextButton(
+                          onPressed: _recargar,
+                          child: const Text('Reintentar'),
+                        ),
+                      ],
+                    ),
                   );
                 }
 
@@ -209,7 +335,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                     maxCrossAxisExtent: 220,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    childAspectRatio: 0.68,
+                    childAspectRatio: 0.55,
                   ),
                   itemCount: productosFiltrados.length,
                   itemBuilder: (context, index) =>
