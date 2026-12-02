@@ -41,6 +41,29 @@ class Producto {
     propiedades: datos['propiedades'] as String,
     precio: (datos['precio'] as num).toDouble(),
     imagen: datos['imagen'] as String,
-    categorias: List<String>.from(datos['categorias'] as List),
+    categorias: _leerCategorias(datos),
   );
+
+  static List<String> _leerCategorias(Map<String, dynamic> datos) {
+    final valor = datos['categorias'] ?? datos['categoria'];
+    final categorias = valor is String
+        ? [valor]
+        : valor is List
+        ? List<String>.from(valor)
+        : <String>[];
+    return categorias
+        .map((categoria) {
+          final nombre = categoria.trim();
+          // Los documentos antiguos guardaban estas categorías sin acentos.
+          return switch (nombre.toLowerCase()) {
+            'digestion' || 'digestión' => 'Digestión',
+            'relajacion' || 'relajación' => 'Relajación',
+            'defensas' => 'Defensas',
+            'articulaciones' => 'Articulaciones',
+            _ => nombre,
+          };
+        })
+        .where((categoria) => categoria.isNotEmpty)
+        .toList();
+  }
 }

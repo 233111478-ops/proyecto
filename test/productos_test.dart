@@ -37,6 +37,42 @@ class SesionPrueba implements AuthRepository {
 
 void main() {
   test(
+    'Lee documentos antiguos con categoria y conserva el formato actual',
+    () {
+      final datos = <String, dynamic>{
+        'nombre': 'NeoLifeShake',
+        'descripcion': 'Batido nutricional',
+        'funcion': 'Complementar la alimentación',
+        'propiedades': 'Nutrientes',
+        'precio': 450,
+        'imagen': 'img/productos/neolifeshake.png',
+        'categoria': 'Digestion',
+      };
+      final antiguo = Producto.fromMap('firebase-id', datos);
+      expect(antiguo.categorias, ['Digestión']);
+      expect(antiguo.precio, 450.0);
+      expect(antiguo.clave, 'firebase-id');
+      expect(Producto.fromMap(antiguo.clave, antiguo.toMap()).categorias, [
+        'Digestión',
+      ]);
+      expect(
+        Producto.fromMap('actual', {
+          ...datos,
+          'categorias': ['Defensas', 'Relajación'],
+        }).categorias,
+        ['Defensas', 'Relajación'],
+      );
+      expect(
+        Producto.fromMap(
+          'sin-categoria',
+          {...datos}..remove('categoria'),
+        ).categorias,
+        isEmpty,
+      );
+    },
+  );
+
+  test(
     'Editar conserva identidad y eliminar no modifica la lista inicial',
     () async {
       final repo = ProductoRepositoryLocal();
@@ -89,7 +125,7 @@ void main() {
         admin ? findsOneWidget : findsNothing,
       );
       expect(
-        find.byType(PopupMenuButton<String>),
+        find.byTooltip('Editar producto'),
         admin ? findsWidgets : findsNothing,
       );
       if (admin) {
@@ -115,9 +151,7 @@ void main() {
           'Producto de prueba',
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(PopupMenuButton<String>).first);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Editar producto'));
+        await tester.tap(find.byTooltip('Editar producto'));
         await tester.pumpAndSettle();
         await tester.enterText(
           find.byType(TextFormField).first,
@@ -131,16 +165,22 @@ void main() {
           'Producto editado',
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(PopupMenuButton<String>).first);
+        await tester.tap(find.text('Ver detalles'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Eliminar producto'));
+        await tester.tap(find.byTooltip('Editar producto'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextFormField).at(4), '200');
+        await tester.ensureVisible(find.text('Guardar producto'));
+        await tester.tap(find.text('Guardar producto'));
+        await tester.pumpAndSettle();
+        expect(find.text(r'$200.00 MXN'), findsOneWidget);
+        expect((await repo.obtenerProductos()).last.precio, 200);
+        await tester.tap(find.byTooltip('Eliminar producto'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Cancelar'));
         await tester.pumpAndSettle();
         expect((await repo.obtenerProductos()).last.nombre, 'Producto editado');
-        await tester.tap(find.byType(PopupMenuButton<String>).first);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Eliminar producto'));
+        await tester.tap(find.byTooltip('Eliminar producto'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Eliminar'));
         await tester.pumpAndSettle();
@@ -151,6 +191,8 @@ void main() {
           false,
         );
         expect(find.text('Producto eliminado'), findsOneWidget);
+        expect(find.byType(CatalogoScreen), findsOneWidget);
+        expect(find.text('No se encontraron productos'), findsOneWidget);
       }
     });
   }

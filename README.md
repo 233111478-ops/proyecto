@@ -67,10 +67,12 @@ En el catálogo aparece **Añadir producto** y el menú de cada tarjeta permite
 acepta imágenes por URL o rutas de los recursos existentes; la imagen es opcional.
 
 Se mantiene la separación entre modelos, repositorios, pantallas y Provider.
-`ProductoRepositoryFirebase` guarda los cambios en la colección `productos` y
-los combina con el catálogo inicial. Las bajas se guardan como marcas
-`eliminado: true`, para que los productos iniciales no reaparezcan al reiniciar.
-`ProductoRepositoryLocal` permite probar el mismo contrato en memoria.
+`ProductoRepositoryFirebase` obtiene el catálogo únicamente de la colección
+`productos` de Firestore, donde guarda las altas y modificaciones. Las bajas se
+guardan como marcas `eliminado: true` y se excluyen del catálogo. Una colección
+vacía muestra un catálogo vacío; los productos se añaden desde la cuenta admin.
+`ProductoRepositoryLocal` permite probar el mismo contrato en memoria con el
+catálogo de ejemplo, sin mezclarlo con los productos publicados en Firebase.
 
 Antes de utilizar esta versión contra Firebase, revisa e integra `firestore.rules`
 con las reglas que ya estén publicadas y despliega las reglas resultantes:

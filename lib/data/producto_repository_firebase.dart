@@ -3,9 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/producto.dart';
 import 'producto_repository.dart';
-import 'productos_neolife.dart';
 
-/// Firestore guarda los cambios sobre el catálogo inicial sin migrarlo.
+/// El catálogo publicado se obtiene únicamente de Firestore.
 class ProductoRepositoryFirebase implements ProductoRepository {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
@@ -15,16 +14,10 @@ class ProductoRepositoryFirebase implements ProductoRepository {
   @override
   Future<List<Producto>> obtenerProductos() async {
     final documentos = await _productos.get();
-    final catalogo = {for (final p in productosNeoLife) p.clave: p};
-    for (final doc in documentos.docs) {
-      final datos = doc.data();
-      if (datos['eliminado'] == true) {
-        catalogo.remove(doc.id);
-      } else {
-        catalogo[doc.id] = Producto.fromMap(doc.id, datos);
-      }
-    }
-    return catalogo.values.toList();
+    return documentos.docs
+        .where((doc) => doc.data()['eliminado'] != true)
+        .map((doc) => Producto.fromMap(doc.id, doc.data()))
+        .toList();
   }
 
   Future<void> _verificarAdministrador() async {
@@ -51,7 +44,7 @@ class ProductoRepositoryFirebase implements ProductoRepository {
   @override
   Future<void> eliminarProducto(Producto producto) async {
     await _verificarAdministrador();
-    // La marca impide que reaparezcan los productos del catálogo inicial.
+    // Conserva la baja en Firestore y la excluye de las consultas del catálogo.
     await _productos.doc(producto.clave).set({'eliminado': true});
   }
 }

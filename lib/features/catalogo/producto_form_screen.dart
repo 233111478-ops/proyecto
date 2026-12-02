@@ -81,7 +81,7 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
       if (widget.producto != null) {
         context.read<Carrito>().eliminar(widget.producto!);
       }
-      Navigator.pop(context, true);
+      Navigator.pop(context, producto);
     } catch (_) {
       if (mounted) {
         setState(() {

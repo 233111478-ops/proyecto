@@ -47,24 +47,29 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     });
   }
 
-  Future<void> _abrirFormulario([Producto? producto]) async {
-    final guardado = await Navigator.push<bool>(
+  Future<Producto?> _abrirFormulario([Producto? producto]) async {
+    final guardado = await Navigator.push<Producto>(
       context,
       MaterialPageRoute(builder: (_) => ProductoFormScreen(producto: producto)),
     );
-    if (mounted && guardado == true) {
+    if (mounted && guardado != null) {
       _recargar();
       ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('Producto guardado')));
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Producto guardado')));
     }
+    return guardado;
   }
 
-  Future<void> _eliminar(Producto producto) async {
-    if (_eliminando) return;
+  Future<bool> _eliminar(Producto producto) async {
+    if (_eliminando) return false;
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        icon: Icon(
+          Icons.delete_outline,
+          color: Theme.of(context).colorScheme.error,
+        ),
         title: const Text('Eliminar producto'),
         content: Text('¿Eliminar "${producto.nombre}" del catálogo?'),
         actions: [
@@ -72,28 +77,33 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancelar'),
           ),
-          TextButton(
+          TextButton.icon(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Eliminar'),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Eliminar'),
           ),
         ],
       ),
     );
-    if (!mounted || confirmado != true) return;
+    if (!mounted || confirmado != true) return false;
     if (context.read<AuthService>().usuarioActual?.esAdministrador != true) {
-      return;
+      return false;
     }
     setState(() {
       _eliminando = true;
     });
     try {
       await context.read<ProductoRepository>().eliminarProducto(producto);
-      if (!mounted) return;
+      if (!mounted) return false;
       context.read<Carrito>().eliminar(producto);
       _recargar();
       ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('Producto eliminado')));
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Producto eliminado')));
+      return true;
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -104,6 +114,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
           ),
         );
       }
+      return false;
     } finally {
       if (mounted) {
         setState(() {
@@ -155,7 +166,11 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => DetalleProductoScreen(producto: producto),
+              builder: (context) => DetalleProductoScreen(
+                producto: producto,
+                onEditar: _abrirFormulario,
+                onEliminar: _eliminar,
+              ),
             ),
           );
         },
@@ -194,20 +209,24 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                           .usuarioActual
                           ?.esAdministrador ==
                       true)
-                    PopupMenuButton<String>(
-                      tooltip: 'Administrar ${producto.nombre}',
-                      enabled: !_eliminando,
-                      onSelected: (opcion) => opcion == 'editar'
-                          ? _abrirFormulario(producto)
-                          : _eliminar(producto),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: 'editar',
-                          child: Text('Editar producto'),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        IconButton(
+                          tooltip: 'Editar producto',
+                          onPressed: _eliminando
+                              ? null
+                              : () => _abrirFormulario(producto),
+                          icon: const Icon(Icons.edit_outlined),
+                          color: AppColors.primario,
                         ),
-                        PopupMenuItem(
-                          value: 'eliminar',
-                          child: Text('Eliminar producto'),
+                        IconButton(
+                          tooltip: 'Eliminar producto',
+                          onPressed: _eliminando
+                              ? null
+                              : () => _eliminar(producto),
+                          icon: const Icon(Icons.delete_outline),
+                          color: Theme.of(context).colorScheme.error,
                         ),
                       ],
                     ),
