@@ -4,13 +4,67 @@ import 'package:provider/provider.dart';
 import 'package:biophysique/core/theme.dart';
 import 'package:biophysique/core/widgets/carrito_icono.dart';
 import 'package:biophysique/core/widgets/custom_button.dart';
-import 'package:biophysique/features/auth/auth_service.dart';
+import 'package:biophysique/data/auth_repository.dart';
 import 'package:biophysique/features/carrito/carrito.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
   static const String _nombreDoctor = 'Dr. Martín Luna Guitron';
+
+  final AuthRepository _auth = AuthRepository();
+  bool esAdmin = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _verificarAdmin();
+  }
+
+  Future<void> _verificarAdmin() async {
+    try {
+      final admin = await _auth.esAdmin();
+      if (!mounted) return;
+      setState(() => esAdmin = admin);
+    } catch (e) {
+      debugPrint('No se pudo verificar el rol: $e');
+    }
+  }
+
+  /// Botón de acceso rápido (Mis pedidos, Ventas).
+  Widget _acceso(IconData icono, String texto, String ruta) {
+    return Expanded(
+      child: OutlinedButton.icon(
+        onPressed: () => Navigator.pushNamed(context, ruta),
+        icon: Icon(icono, size: 18),
+        label: FittedBox(fit: BoxFit.scaleDown, child: Text(texto)),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primario,
+          backgroundColor: Colors.white,
+          side: BorderSide(color: AppColors.primario.withValues(alpha: 0.25)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+        ),
+      ),
+    );
+  }
+
+  /// Nombre para el saludo: displayName (se guarda al registrarse),
+  /// o la parte del correo antes de la arroba.
+  String _nombreUsuario() {
+    final usuario = AuthRepository().usuarioActual;
+    final nombre = usuario?.displayName?.trim() ?? '';
+    if (nombre.isNotEmpty) return nombre;
+    final correo = usuario?.email ?? '';
+    return correo.isEmpty ? 'Invitado' : correo.split('@').first;
+  }
 
   /// Tarjeta de categoría; ocupa una cuarta parte del ancho.
   /// Al tocarla abre el catálogo filtrado por esa categoría.
@@ -97,15 +151,13 @@ class HomeScreen extends StatelessWidget {
     if (confirmar != true || !context.mounted) return;
 
     context.read<Carrito>().vaciar();
-    await context.read<AuthService>().cerrarSesion();
+    await AuthRepository().cerrarSesion();
     if (!context.mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, '/login', (ruta) => false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final usuario = context.watch<AuthService>().usuarioActual;
-
     return Scaffold(
       body: Container(
         width: double.infinity,
@@ -139,7 +191,7 @@ class HomeScreen extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            usuario?.nombre ?? 'Invitado',
+                            _nombreUsuario(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -151,10 +203,12 @@ class HomeScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    _botonCircular(
-                      child: CarritoIcono(color: AppColors.primario),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
+                    if (!esAdmin) ...[
+                      _botonCircular(
+                        child: CarritoIcono(color: AppColors.primario),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
                     _botonCircular(
                       child: IconButton(
                         tooltip: 'Cerrar sesión',
@@ -310,7 +364,9 @@ class HomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
-                          'Consulta para qué sirve cada producto y arma tu pedido.',
+                          esAdmin
+                              ? 'Administra tu catálogo y revisa tus ventas.'
+                              : 'Consulta para qué sirve cada producto y arma tu pedido.',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
@@ -324,6 +380,21 @@ class HomeScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+
+                // Accesos rápidos
+                Row(
+                  children: [
+                    if (esAdmin)
+                      _acceso(Icons.insights_outlined, 'Ventas', '/ventas')
+                    else
+                      _acceso(
+                        Icons.receipt_long_outlined,
+                        'Mis pedidos',
+                        '/pedidos',
+                      ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.md),
 

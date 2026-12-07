@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import 'package:biophysique/core/theme.dart';
-import 'package:biophysique/features/auth/auth_service.dart';
+import 'package:biophysique/data/auth_repository.dart';
 
 import 'onboarding_screen.dart';
 
@@ -14,17 +13,22 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
+  final AuthRepository _auth = AuthRepository();
+
   @override
   void initState() {
     super.initState();
-    _irAlOnboarding();
+    _decidirDestino();
   }
 
-  Future<void> _irAlOnboarding() async {
+  /// Firebase recuerda la sesión: si ya hay usuario va al home,
+  /// si no, al onboarding.
+  Future<void> _decidirDestino() async {
+    final sesionFuture = _auth.cambiosDeSesion.first;
     await Future.delayed(const Duration(seconds: 3));
+    final usuario = await sesionFuture;
     if (!mounted) return;
-    // Si ya hay sesión abierta (Firebase la recuerda), va directo al home.
-    if (context.read<AuthService>().haySesion) {
+    if (usuario != null) {
       Navigator.pushReplacementNamed(context, '/home');
       return;
     }

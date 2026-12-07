@@ -1,10 +1,10 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import 'package:biophysique/core/theme.dart';
 import 'package:biophysique/core/widgets/custom_button.dart';
+import 'package:biophysique/data/auth_repository.dart';
 
-import 'auth_service.dart';
 import 'widgets/auth_widgets.dart';
 
 class RegistroScreen extends StatefulWidget {
@@ -15,6 +15,7 @@ class RegistroScreen extends StatefulWidget {
 }
 
 class _RegistroScreenState extends State<RegistroScreen> {
+  final AuthRepository _auth = AuthRepository();
   final _formKey = GlobalKey<FormState>();
   final _nombreCtrl = TextEditingController();
   final _correoCtrl = TextEditingController();
@@ -43,23 +44,27 @@ class _RegistroScreenState extends State<RegistroScreen> {
     }
 
     setState(() => _cargando = true);
-    final error = await context.read<AuthService>().registrar(
-      nombre: _nombreCtrl.text,
-      correo: _correoCtrl.text,
-      contrasena: _contrasenaCtrl.text,
-    );
-    if (!mounted) return;
-    setState(() => _cargando = false);
-
-    if (error != null) {
-      _mostrarMensaje(error);
-      return;
+    try {
+      await _auth.registrar(
+        _nombreCtrl.text,
+        _correoCtrl.text,
+        _contrasenaCtrl.text,
+      );
+      if (!mounted) return;
+      _mostrarMensaje('¡Cuenta creada! Bienvenido ${_nombreCtrl.text.trim()}');
+      Navigator.pushNamedAndRemoveUntil(context, '/home', (ruta) => false);
+    } on FirebaseAuthException catch (e) {
+      _mostrarMensaje(AuthRepository.mensajeDeError(e));
+    } catch (e) {
+      debugPrint('Error al registrar: $e');
+      _mostrarMensaje('Ocurrió un error, intenta de nuevo');
+    } finally {
+      if (mounted) setState(() => _cargando = false);
     }
-    _mostrarMensaje('¡Cuenta creada! Bienvenido ${_nombreCtrl.text.trim()}');
-    Navigator.pushNamedAndRemoveUntil(context, '/home', (ruta) => false);
   }
 
   void _mostrarMensaje(String texto) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -149,8 +154,10 @@ class _RegistroScreenState extends State<RegistroScreen> {
                 const SizedBox(height: AppSpacing.sm),
                 CheckboxListTile(
                   value: _aceptaTerminos,
-                  onChanged: (valor) =>
-                      setState(() => _aceptaTerminos = valor ?? false),
+                  onChanged: _cargando
+                      ? null
+                      : (valor) =>
+                            setState(() => _aceptaTerminos = valor ?? false),
                   activeColor: AppColors.primario,
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
@@ -171,7 +178,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
                   children: [
                     const Text('¿Ya tienes cuenta?'),
                     TextButton(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: _cargando ? null : () => Navigator.pop(context),
                       child: const Text(
                         'Inicia sesión',
                         style: TextStyle(

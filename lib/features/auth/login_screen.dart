@@ -1,10 +1,10 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import 'package:biophysique/core/theme.dart';
 import 'package:biophysique/core/widgets/custom_button.dart';
+import 'package:biophysique/data/auth_repository.dart';
 
-import 'auth_service.dart';
 import 'registro_screen.dart';
 import 'widgets/auth_widgets.dart';
 
@@ -16,6 +16,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final AuthRepository _auth = AuthRepository();
   final _formKey = GlobalKey<FormState>();
   final _correoCtrl = TextEditingController();
   final _contrasenaCtrl = TextEditingController();
@@ -35,21 +36,46 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _cargando = true);
-    final error = await context.read<AuthService>().iniciarSesion(
-      correo: _correoCtrl.text,
-      contrasena: _contrasenaCtrl.text,
-    );
-    if (!mounted) return;
-    setState(() => _cargando = false);
+    try {
+      await _auth.iniciarSesion(_correoCtrl.text, _contrasenaCtrl.text);
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, '/home', (ruta) => false);
+    } on FirebaseAuthException catch (e) {
+      _mostrarMensaje(AuthRepository.mensajeDeError(e));
+    } catch (e) {
+      debugPrint('Error al iniciar sesión: $e');
+      _mostrarMensaje('Ocurrió un error, intenta de nuevo');
+    } finally {
+      if (mounted) setState(() => _cargando = false);
+    }
+  }
 
-    if (error != null) {
-      _mostrarMensaje(error);
+  Future<void> _recuperarContrasena() async {
+    final errorCorreo = Validaciones.correo(_correoCtrl.text);
+    if (errorCorreo != null) {
+      _mostrarMensaje('Escribe tu correo arriba para enviarte el enlace');
       return;
     }
-    Navigator.pushNamedAndRemoveUntil(context, '/home', (ruta) => false);
+
+    setState(() => _cargando = true);
+    try {
+      await _auth.recuperarContrasena(_correoCtrl.text);
+      _mostrarMensaje(
+        'Si el correo está registrado, recibirás un enlace para restablecer '
+        'tu contraseña',
+      );
+    } on FirebaseAuthException catch (e) {
+      _mostrarMensaje(AuthRepository.mensajeDeError(e));
+    } catch (e) {
+      debugPrint('Error al recuperar contraseña: $e');
+      _mostrarMensaje('Ocurrió un error, intenta de nuevo');
+    } finally {
+      if (mounted) setState(() => _cargando = false);
+    }
   }
 
   void _mostrarMensaje(String texto) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -107,9 +133,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
-                    onPressed: () => _mostrarMensaje(
-                      'La recuperación de contraseña estará disponible pronto',
-                    ),
+                    onPressed: _cargando ? null : _recuperarContrasena,
                     child: const Text(
                       '¿Olvidaste tu contraseña?',
                       style: TextStyle(color: AppColors.primario),
@@ -128,12 +152,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     const Text('¿No tienes cuenta?'),
                     TextButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const RegistroScreen(),
-                        ),
-                      ),
+                      onPressed: _cargando
+                          ? null
+                          : () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const RegistroScreen(),
+                              ),
+                            ),
                       child: const Text(
                         'Regístrate',
                         style: TextStyle(

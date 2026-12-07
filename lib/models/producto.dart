@@ -1,4 +1,12 @@
 class Producto {
+  /// Categorías que maneja el negocio (home, catálogo y formulario).
+  static const List<String> categoriasDisponibles = [
+    'Digestión',
+    'Relajación',
+    'Defensas',
+    'Articulaciones',
+  ];
+
   final String id;
   final String nombre;
   final String descripcion;
@@ -7,6 +15,7 @@ class Producto {
   final double precio;
   final String imagen;
   final List<String> categorias;
+  final int stock;
 
   const Producto({
     this.id = '',
@@ -17,11 +26,11 @@ class Producto {
     required this.precio,
     required this.imagen,
     this.categorias = const [],
+    this.stock = 0,
   });
 
-  // Los productos iniciales conservan su identidad aunque cambie su nombre.
-  String get clave =>
-      id.isEmpty ? 'inicial-${Uri.encodeComponent(nombre)}' : id;
+  bool get disponible => stock > 0;
+  String get precioTexto => '\$${precio.toStringAsFixed(2)} MXN';
 
   Map<String, dynamic> toMap() => {
     'nombre': nombre,
@@ -31,17 +40,20 @@ class Producto {
     'precio': precio,
     'imagen': imagen,
     'categorias': categorias,
+    'stock': stock,
   };
 
+  /// Con valores por defecto: un documento incompleto no tumba el catálogo.
   factory Producto.fromMap(String id, Map<String, dynamic> datos) => Producto(
     id: id,
-    nombre: datos['nombre'] as String,
-    descripcion: datos['descripcion'] as String,
-    funcion: datos['funcion'] as String,
-    propiedades: datos['propiedades'] as String,
-    precio: (datos['precio'] as num).toDouble(),
-    imagen: datos['imagen'] as String,
+    nombre: datos['nombre'] as String? ?? 'Sin nombre',
+    descripcion: datos['descripcion'] as String? ?? '',
+    funcion: datos['funcion'] as String? ?? '',
+    propiedades: datos['propiedades'] as String? ?? '',
+    precio: (datos['precio'] as num?)?.toDouble() ?? 0,
+    imagen: datos['imagen'] as String? ?? '',
     categorias: _leerCategorias(datos),
+    stock: (datos['stock'] as num?)?.toInt() ?? 0,
   );
 
   static List<String> _leerCategorias(Map<String, dynamic> datos) {
@@ -49,7 +61,7 @@ class Producto {
     final categorias = valor is String
         ? [valor]
         : valor is List
-        ? List<String>.from(valor)
+        ? valor.map((c) => '$c').toList()
         : <String>[];
     return categorias
         .map((categoria) {

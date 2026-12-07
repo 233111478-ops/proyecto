@@ -3,14 +3,15 @@ import 'package:provider/provider.dart';
 
 import 'package:biophysique/core/theme.dart';
 import 'package:biophysique/core/widgets/carrito_icono.dart';
+import 'package:biophysique/core/widgets/producto_imagen.dart';
+import 'package:biophysique/data/auth_repository.dart';
 import 'package:biophysique/data/producto_repository.dart';
-import 'package:biophysique/features/catalogo/detalle_producto_screen.dart';
+import 'package:biophysique/data/productos_neolife.dart';
+import 'package:biophysique/features/carrito/carrito.dart';
 import 'package:biophysique/models/producto.dart';
 
-import '../auth/auth_service.dart';
-import '../carrito/carrito.dart';
+import 'detalle_producto_screen.dart';
 import 'producto_form_screen.dart';
-import '../../core/widgets/producto_imagen.dart';
 
 class CatalogoScreen extends StatefulWidget {
   final String? categoriaInicial;
@@ -22,110 +23,114 @@ class CatalogoScreen extends StatefulWidget {
 }
 
 class _CatalogoScreenState extends State<CatalogoScreen> {
-  static const List<String> _categorias = [
-    'Digestión',
-    'Relajación',
-    'Defensas',
-    'Articulaciones',
-  ];
+  final ProductoRepository _repository = ProductoRepository();
+  final AuthRepository _auth = AuthRepository();
 
-  late Future<List<Producto>> _productos;
-  bool _eliminando = false;
+  List<Producto> _productos = [];
+  bool cargando = true;
+  bool esAdmin = false;
+
+  /// true cuando Firestore falló y se muestra la lista guardada en la app.
+  bool usandoLocal = false;
+
+  final TextEditingController _busquedaCtrl = TextEditingController();
   String busqueda = '';
   String? categoriaSeleccionada;
+
+  bool get _puedeAdministrar => esAdmin && !usandoLocal;
+
+  @override
+  void dispose() {
+    _busquedaCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
     categoriaSeleccionada = widget.categoriaInicial;
-    _productos = context.read<ProductoRepository>().obtenerProductos();
+    _cargarProductos();
+    _verificarAdmin();
   }
 
-  void _recargar() {
-    setState(() {
-      _productos = context.read<ProductoRepository>().obtenerProductos();
-    });
+  Future<void> _verificarAdmin() async {
+    try {
+      final admin = await _auth.esAdmin();
+      if (!mounted) return;
+      setState(() => esAdmin = admin);
+    } catch (e) {
+      debugPrint('No se pudo verificar el rol: $e');
+    }
   }
 
-  Future<Producto?> _abrirFormulario([Producto? producto]) async {
-    final guardado = await Navigator.push<Producto>(
+  /// Primero intenta Firestore; si falla, usa el catálogo local (solo lectura).
+  Future<void> _cargarProductos() async {
+    setState(() => cargando = true);
+    try {
+      final productos = await _repository.obtenerProductos();
+      if (!mounted) return;
+      setState(() {
+        _productos = productos;
+        usandoLocal = false;
+      });
+    } catch (e) {
+      debugPrint('Error al cargar los productos: $e');
+      if (!mounted) return;
+      setState(() {
+        _productos = List.of(productosNeoLife);
+        usandoLocal = true;
+      });
+    } finally {
+      if (mounted) setState(() => cargando = false);
+    }
+  }
+
+  Future<void> _nuevoProducto() async {
+    final cambio = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => ProductoFormScreen(producto: producto)),
+      MaterialPageRoute(builder: (context) => const ProductoFormScreen()),
     );
-    if (mounted && guardado != null) {
-      _recargar();
+    if (cambio == true && mounted) {
+      _cargarProductos();
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Producto guardado')));
+        ..showSnackBar(const SnackBar(content: Text('Producto creado')));
     }
-    return guardado;
   }
 
-  Future<bool> _eliminar(Producto producto) async {
-    if (_eliminando) return false;
-    final confirmado = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: Icon(
-          Icons.delete_outline,
-          color: Theme.of(context).colorScheme.error,
+  Future<void> _abrirDetalle(Producto producto) async {
+    final cambio = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => DetalleProductoScreen(
+          producto: producto,
+          esAdmin: esAdmin,
+          soloLectura: usandoLocal,
         ),
-        title: const Text('Eliminar producto'),
-        content: Text('¿Eliminar "${producto.nombre}" del catálogo?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton.icon(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Eliminar'),
-          ),
-        ],
       ),
     );
-    if (!mounted || confirmado != true) return false;
-    if (context.read<AuthService>().usuarioActual?.esAdministrador != true) {
-      return false;
-    }
-    setState(() {
-      _eliminando = true;
-    });
-    try {
-      await context.read<ProductoRepository>().eliminarProducto(producto);
-      if (!mounted) return false;
-      context.read<Carrito>().eliminar(producto);
-      _recargar();
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Producto eliminado')));
-      return true;
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'No se pudo eliminar. Revisa tu conexión y los permisos.',
-            ),
-          ),
-        );
-      }
-      return false;
-    } finally {
-      if (mounted) {
-        setState(() {
-          _eliminando = false;
-        });
-      }
-    }
+    // El detalle regresa true si se editó o eliminó el producto.
+    if (cambio == true && mounted) _cargarProductos();
   }
 
-  List<Producto> _filtrar(List<Producto> productos) {
-    return productos.where((producto) {
+  void _agregarRapido(Producto producto) {
+    final agregado = context.read<Carrito>().agregar(producto);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            agregado
+                ? '${producto.nombre} se agregó al carrito'
+                : 'Ya agregaste todas las piezas disponibles',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
+  List<Producto> get productosFiltrados {
+    return _productos.where((producto) {
       final coincideTexto = producto.nombre.toLowerCase().contains(
         busqueda.toLowerCase(),
       );
@@ -134,6 +139,79 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
           producto.categorias.contains(categoriaSeleccionada);
       return coincideTexto && coincideCategoria;
     }).toList();
+  }
+
+  /// Barra de búsqueda en forma de píldora, con botón para borrar y contador.
+  Widget _barraBusqueda() {
+    final total = productosFiltrados.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(30),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primario.withValues(alpha: 0.10),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: TextField(
+              controller: _busquedaCtrl,
+              textInputAction: TextInputAction.search,
+              onChanged: (texto) => setState(() => busqueda = texto),
+              decoration: InputDecoration(
+                hintText: 'Buscar en el catálogo',
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                prefixIcon: const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: CircleAvatar(
+                    radius: 18,
+                    backgroundColor: AppColors.primario,
+                    child: Icon(Icons.search, size: 20, color: Colors.white),
+                  ),
+                ),
+                suffixIcon: busqueda.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Borrar búsqueda',
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: () {
+                          _busquedaCtrl.clear();
+                          setState(() => busqueda = '');
+                        },
+                      ),
+              ),
+            ),
+          ),
+          if (!cargando)
+            Padding(
+              padding: const EdgeInsets.only(left: 16, top: 6),
+              child: Text(
+                '$total ${total == 1 ? 'producto' : 'productos'}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textoSecundario,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _chipCategoria(String etiqueta, String? valor) {
@@ -149,94 +227,106 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
           fontWeight: FontWeight.w600,
         ),
         showCheckmark: false,
-        onSelected: (_) {
-          setState(() {
-            categoriaSeleccionada = valor;
-          });
-        },
+        onSelected: (_) => setState(() => categoriaSeleccionada = valor),
       ),
     );
   }
 
-  Widget _tarjetaProducto(BuildContext context, Producto producto) {
+  Widget _insignia(bool disponible) {
+    final color = disponible ? Colors.green.shade700 : Colors.red.shade700;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        disponible ? 'Disponible' : 'Agotado',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+
+  Widget _tarjetaProducto(Producto producto) {
+    final puedeAgregar = !usandoLocal && producto.disponible && !esAdmin;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => DetalleProductoScreen(
-                producto: producto,
-                onEditar: _abrirFormulario,
-                onEliminar: _eliminar,
-              ),
-            ),
-          );
-        },
+        onTap: () => _abrirDetalle(producto),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                child: ProductoImagen(producto.imagen),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: ProductoImagen(producto.imagen),
+                    ),
+                  ),
+                  if (!usandoLocal)
+                    Positioned(
+                      top: AppSpacing.sm,
+                      left: AppSpacing.sm,
+                      child: _insignia(producto.disponible),
+                    ),
+                ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              child: Column(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                producto.nombre,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textoPrincipal,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 2, 6, 8),
+              child: Row(
                 children: [
-                  Text(
-                    producto.nombre,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textoPrincipal,
+                  Expanded(
+                    child: Text(
+                      '\$${producto.precio.toStringAsFixed(2)}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: AppColors.primario,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    '\$${producto.precio.toStringAsFixed(2)} MXN',
-                    style: const TextStyle(
-                      color: AppColors.primario,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  if (context
-                          .watch<AuthService>()
-                          .usuarioActual
-                          ?.esAdministrador ==
-                      true)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        IconButton(
-                          tooltip: 'Editar producto',
-                          onPressed: _eliminando
-                              ? null
-                              : () => _abrirFormulario(producto),
-                          icon: const Icon(Icons.edit_outlined),
-                          color: AppColors.primario,
+                  if (esAdmin)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text(
+                        '${producto.stock} pzas',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textoSecundario,
                         ),
-                        IconButton(
-                          tooltip: 'Eliminar producto',
-                          onPressed: _eliminando
-                              ? null
-                              : () => _eliminar(producto),
-                          icon: const Icon(Icons.delete_outline),
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ],
+                      ),
+                    )
+                  else
+                    IconButton.filled(
+                    tooltip: 'Agregar al carrito',
+                    visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.primario,
+                      foregroundColor: Colors.white,
                     ),
-                  const SizedBox(height: AppSpacing.xs),
-                  const Text(
-                    'Ver detalles',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textoSecundario,
-                    ),
+                    onPressed: puedeAgregar
+                        ? () => _agregarRapido(producto)
+                        : null,
+                    icon: const Icon(Icons.add_shopping_cart, size: 18),
                   ),
                 ],
               ),
@@ -247,42 +337,90 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     );
   }
 
+  Widget _avisoSinConexion() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      padding: const EdgeInsets.only(left: 12, right: 4),
+      decoration: BoxDecoration(
+        color: AppColors.acento.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off_outlined, size: 18, color: AppColors.primario),
+          const SizedBox(width: AppSpacing.sm),
+          const Expanded(
+            child: Text(
+              'Sin conexión: mostrando el catálogo guardado en la app',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
+          TextButton(
+            onPressed: _cargarProductos,
+            child: const Text('Reintentar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _contenido() {
+    if (cargando) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final lista = productosFiltrados;
+    if (lista.isEmpty) {
+      return Center(
+        child: Text(
+          categoriaSeleccionada == null && busqueda.isEmpty
+              ? 'Aún no hay productos en el catálogo'
+              : 'No se encontraron productos',
+        ),
+      );
+    }
+
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        96,
+      ),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 220,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 0.72,
+      ),
+      itemCount: lista.length,
+      itemBuilder: (context, index) => _tarjetaProducto(lista[index]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Catálogo NeoLife'),
-        actions: [CarritoIcono()],
+        actions: [if (!esAdmin) const CarritoIcono()],
       ),
-      floatingActionButton:
-          context.watch<AuthService>().usuarioActual?.esAdministrador == true
+      floatingActionButton: _puedeAdministrar
           ? FloatingActionButton.extended(
-              onPressed: () => _abrirFormulario(),
-              icon: const Icon(Icons.add),
-              label: const Text('Añadir producto'),
+              onPressed: _nuevoProducto,
+              icon: const Icon(Icons.add_box_outlined),
+              label: const Text('Nuevo producto'),
             )
           : null,
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.sm,
-            ),
-            child: TextField(
-              onChanged: (texto) {
-                setState(() {
-                  busqueda = texto;
-                });
-              },
-              decoration: const InputDecoration(
-                hintText: 'Buscar un producto...',
-                prefixIcon: Icon(Icons.search),
-              ),
-            ),
-          ),
+          _barraBusqueda(),
+          if (usandoLocal) _avisoSinConexion(),
           SizedBox(
             height: 48,
             child: ListView(
@@ -290,60 +428,12 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               children: [
                 _chipCategoria('Todas', null),
-                for (final categoria in _categorias)
+                for (final categoria in Producto.categoriasDisponibles)
                   _chipCategoria(categoria, categoria),
               ],
             ),
           ),
-          Expanded(
-            child: FutureBuilder<List<Producto>>(
-              future: _productos,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('No se pudieron cargar los productos'),
-                        TextButton(
-                          onPressed: _recargar,
-                          child: const Text('Reintentar'),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                final productosFiltrados = _filtrar(snapshot.data ?? []);
-
-                if (productosFiltrados.isEmpty) {
-                  return Center(
-                    child: Text(
-                      categoriaSeleccionada == null
-                          ? 'No se encontraron productos'
-                          : 'No hay productos en $categoriaSeleccionada',
-                    ),
-                  );
-                }
-
-                return GridView.builder(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 220,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 0.55,
-                  ),
-                  itemCount: productosFiltrados.length,
-                  itemBuilder: (context, index) =>
-                      _tarjetaProducto(context, productosFiltrados[index]),
-                );
-              },
-            ),
-          ),
+          Expanded(child: _contenido()),
         ],
       ),
     );

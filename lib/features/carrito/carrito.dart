@@ -12,45 +12,49 @@ class ItemCarrito {
   double get subtotal => producto.precio * cantidad;
 }
 
-/// Estado compartido del carrito (MVP local).
-/// Se entrega a toda la app con ChangeNotifierProvider en main.dart.
+/// Estado compartido del carrito. Se entrega a toda la app con
+/// ChangeNotifierProvider en main.dart. Se guarda por id de producto.
 class Carrito extends ChangeNotifier {
-  final List<ItemCarrito> _items = [];
+  final Map<String, ItemCarrito> _items = {};
 
-  List<ItemCarrito> get items => List.unmodifiable(_items);
+  List<ItemCarrito> get items => _items.values.toList();
   bool get estaVacio => _items.isEmpty;
   int get totalArticulos =>
-      _items.fold(0, (suma, item) => suma + item.cantidad);
-  double get total => _items.fold(0.0, (suma, item) => suma + item.subtotal);
+      _items.values.fold(0, (suma, item) => suma + item.cantidad);
+  double get total =>
+      _items.values.fold(0.0, (suma, item) => suma + item.subtotal);
 
-  int _indice(Producto producto) =>
-      _items.indexWhere((item) => item.producto.clave == producto.clave);
+  /// Agrega unidades sin pasar de la existencia del producto.
+  /// Regresa false si ya no hay más piezas disponibles.
+  bool agregar(Producto producto, {int cantidad = 1}) {
+    final existente = _items[producto.id];
+    final actual = existente?.cantidad ?? 0;
+    if (actual + cantidad > producto.stock) return false;
 
-  void agregar(Producto producto, {int cantidad = 1}) {
-    final i = _indice(producto);
-    if (i >= 0) {
-      _items[i].cantidad += cantidad;
+    if (existente != null) {
+      existente.cantidad += cantidad;
     } else {
-      _items.add(ItemCarrito(producto: producto, cantidad: cantidad));
+      _items[producto.id] = ItemCarrito(producto: producto, cantidad: cantidad);
     }
     notifyListeners();
+    return true;
   }
 
   void incrementar(Producto producto) => agregar(producto);
 
   void disminuir(Producto producto) {
-    final i = _indice(producto);
-    if (i < 0) return;
-    if (_items[i].cantidad > 1) {
-      _items[i].cantidad--;
+    final item = _items[producto.id];
+    if (item == null) return;
+    if (item.cantidad > 1) {
+      item.cantidad--;
     } else {
-      _items.removeAt(i);
+      _items.remove(producto.id);
     }
     notifyListeners();
   }
 
   void eliminar(Producto producto) {
-    _items.removeWhere((item) => item.producto.clave == producto.clave);
+    _items.remove(producto.id);
     notifyListeners();
   }
 
