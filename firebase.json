@@ -1,18 +1,1 @@
-{
-  "flutter": {
-    "platforms": {
-      "dart": {
-        "lib/firebase_options.dart": {
-          "projectId": "biophysique-1ce91",
-          "configurations": {
-            "web": "1:901313873697:web:e393dfd1d2f25f0b376060",
-            "windows": "1:901313873697:web:2cd43e6684406e58376060"
-          }
-        }
-      }
-    }
-  },
-  "firestore": {
-    "rules": "firestore.rules"
-  }
-}
+{"flutter":{"platforms":{"dart":{"lib/firebase_options.dart":{"projectId":"biophysique-1ce91","configurations":{"android":"1:901313873697:android:899ef6236b755794376060","web":"1:901313873697:web:e393dfd1d2f25f0b376060","windows":"1:901313873697:web:2cd43e6684406e58376060"}}},"android":{"default":{"projectId":"biophysique-1ce91","appId":"1:901313873697:android:899ef6236b755794376060","fileOutput":"android/app/google-services.json"}}}},"firestore":{"rules":"firestore.rules"}}

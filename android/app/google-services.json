@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "901313873697",
+    "project_id": "biophysique-1ce91",
+    "storage_bucket": "biophysique-1ce91.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:901313873697:android:899ef6236b755794376060",
+        "android_client_info": {
+          "package_name": "com.example.biophysique"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBdpWGoyjsgXqMptp5xix4y2OPJLWVOyvM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Necesario para que el APK (release) pueda conectarse a Firebase -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
     <application
-        android:label="biophysique"
+        android:label="Biophysique"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
