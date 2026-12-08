@@ -32,17 +32,6 @@ class ItemPedido {
   );
 }
 
-/// Cupón de descuento guardado en `cupones/{CODIGO}`.
-class Cupon {
-  final String codigo;
-  final double porcentaje;
-
-  const Cupon({required this.codigo, required this.porcentaje});
-
-  double descuentoSobre(double subtotal) =>
-      double.parse((subtotal * porcentaje / 100).toStringAsFixed(2));
-}
-
 /// Pedido guardado en `pedidos/{id}`, ligado al cliente por su [uid].
 class Pedido {
   final String id;
@@ -51,10 +40,7 @@ class Pedido {
   final String telefono;
   final String metodoPago;
   final String notas;
-  final String cupon;
   final List<ItemPedido> items;
-  final double subtotal;
-  final double descuento;
   final double total;
   final DateTime fecha;
 
@@ -65,10 +51,7 @@ class Pedido {
     required this.telefono,
     required this.metodoPago,
     this.notas = '',
-    this.cupon = '',
     required this.items,
-    required this.subtotal,
-    this.descuento = 0,
     required this.total,
     required this.fecha,
   });
@@ -92,10 +75,7 @@ class Pedido {
     'telefono': telefono,
     'metodoPago': metodoPago,
     'notas': notas,
-    'cupon': cupon,
     'items': items.map((item) => item.toMap()).toList(),
-    'subtotal': subtotal,
-    'descuento': descuento,
     'total': total,
     'fecha': FieldValue.serverTimestamp(),
   };
@@ -109,15 +89,12 @@ class Pedido {
       telefono: datos['telefono'] as String? ?? '',
       metodoPago: datos['metodoPago'] as String? ?? 'Efectivo',
       notas: datos['notas'] as String? ?? '',
-      cupon: datos['cupon'] as String? ?? '',
       items: lista is List
           ? lista
                 .whereType<Map<String, dynamic>>()
                 .map(ItemPedido.fromMap)
                 .toList()
           : <ItemPedido>[],
-      subtotal: (datos['subtotal'] as num?)?.toDouble() ?? 0,
-      descuento: (datos['descuento'] as num?)?.toDouble() ?? 0,
       total: (datos['total'] as num?)?.toDouble() ?? 0,
       fecha: (datos['fecha'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );

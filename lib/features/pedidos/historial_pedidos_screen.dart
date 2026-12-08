@@ -95,17 +95,6 @@ class _HistorialPedidosScreenState extends State<HistorialPedidosScreen> {
               ),
             ),
           const Divider(),
-          if (pedido.descuento > 0)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Cupón ${pedido.cupon}'),
-                Text(
-                  '-${_dinero(pedido.descuento)}',
-                  style: TextStyle(color: Colors.green.shade700),
-                ),
-              ],
-            ),
           if (pedido.notas.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),

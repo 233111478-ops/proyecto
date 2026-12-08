@@ -18,8 +18,6 @@ class PedidoRepository {
       _db.collection('pedidos');
   CollectionReference<Map<String, dynamic>> get _productos =>
       _db.collection('productos');
-  CollectionReference<Map<String, dynamic>> get _cupones =>
-      _db.collection('cupones');
 
   /// Guarda el pedido y descuenta las existencias en una sola transacción:
   /// o se hace todo, o no se hace nada.
@@ -56,7 +54,10 @@ class PedidoRepository {
   /// Historial del cliente. Se ordena aquí y no en Firestore para no
   /// necesitar un índice compuesto.
   Future<List<Pedido>> obtenerMisPedidos(String uid) async {
-    final snapshot = await _pedidos.where('uid', isEqualTo: uid).get();
+    final snapshot = await _pedidos
+        .where('uid', isEqualTo: uid)
+        .get()
+        .timeout(const Duration(seconds: 10));
     final lista = snapshot.docs
         .map((doc) => Pedido.fromMap(doc.id, doc.data()))
         .toList();
@@ -68,20 +69,10 @@ class PedidoRepository {
   Future<List<Pedido>> obtenerVentasDesde(DateTime desde) async {
     final snapshot = await _pedidos
         .where('fecha', isGreaterThanOrEqualTo: Timestamp.fromDate(desde))
-        .get();
+        .get()
+        .timeout(const Duration(seconds: 10));
     return snapshot.docs
         .map((doc) => Pedido.fromMap(doc.id, doc.data()))
         .toList();
-  }
-
-  /// Busca un cupón por su código (el ID del documento). Regresa null si no
-  /// existe o no está activo.
-  Future<Cupon?> buscarCupon(String codigo) async {
-    final doc = await _cupones.doc(codigo.trim().toUpperCase()).get();
-    final datos = doc.data();
-    if (!doc.exists || datos == null || datos['activo'] != true) return null;
-    final porcentaje = (datos['porcentaje'] as num?)?.toDouble() ?? 0;
-    if (porcentaje <= 0 || porcentaje > 90) return null;
-    return Cupon(codigo: doc.id, porcentaje: porcentaje);
   }
 }

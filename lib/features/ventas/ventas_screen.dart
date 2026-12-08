@@ -72,7 +72,6 @@ class _VentasScreenState extends State<VentasScreen> {
   // ---- Cálculos ----
 
   double get totalVendido => _pedidos.fold(0.0, (s, p) => s + p.total);
-  double get totalDescuentos => _pedidos.fold(0.0, (s, p) => s + p.descuento);
 
   double _totalPorMetodo(String metodo) => _pedidos
       .where((p) => p.metodoPago == metodo)
@@ -193,17 +192,6 @@ class _VentasScreenState extends State<VentasScreen> {
               ),
             ],
           ),
-          if (totalDescuentos > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: Text(
-                'Descuentos otorgados: ${_dinero(totalDescuentos)}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textoSecundario,
-                ),
-              ),
-            ),
           _titulo('Ventas por día'),
           Card(
             child: Column(

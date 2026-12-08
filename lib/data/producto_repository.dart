@@ -8,7 +8,10 @@ class ProductoRepository {
 
   // Consultar
   Future<List<Producto>> obtenerProductos() async {
-    final snapshot = await _productos.orderBy('nombre').get();
+    final snapshot = await _productos
+        .orderBy('nombre')
+        .get()
+        .timeout(const Duration(seconds: 10));
     return snapshot.docs
         .map((doc) => Producto.fromMap(doc.id, doc.data()))
         .toList();

@@ -23,13 +23,9 @@ class _PedidoScreenState extends State<PedidoScreen> {
   final _nombreCtrl = TextEditingController();
   final _telefonoCtrl = TextEditingController();
   final _notasCtrl = TextEditingController();
-  final _cuponCtrl = TextEditingController();
 
   String _metodoPago = 'Efectivo';
-  Cupon? _cupon;
-  String? _errorCupon;
   String? _error;
-  bool _validandoCupon = false;
   bool _enviando = false;
 
   @override
@@ -44,7 +40,6 @@ class _PedidoScreenState extends State<PedidoScreen> {
     _nombreCtrl.dispose();
     _telefonoCtrl.dispose();
     _notasCtrl.dispose();
-    _cuponCtrl.dispose();
     super.dispose();
   }
 
@@ -76,43 +71,6 @@ class _PedidoScreenState extends State<PedidoScreen> {
     return null;
   }
 
-  Future<void> _aplicarCupon() async {
-    final codigo = _cuponCtrl.text.trim();
-    if (codigo.isEmpty) {
-      setState(() => _errorCupon = 'Escribe tu código');
-      return;
-    }
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _validandoCupon = true;
-      _errorCupon = null;
-    });
-    try {
-      final cupon = await _pedidos.buscarCupon(codigo);
-      if (!mounted) return;
-      setState(() {
-        _cupon = cupon;
-        if (cupon == null) {
-          _errorCupon = 'El código no existe o ya no está vigente';
-        }
-      });
-    } catch (e) {
-      debugPrint('Error al validar el cupón: $e');
-      if (!mounted) return;
-      setState(() => _errorCupon = 'No se pudo validar. Intenta de nuevo');
-    } finally {
-      if (mounted) setState(() => _validandoCupon = false);
-    }
-  }
-
-  void _quitarCupon() {
-    setState(() {
-      _cupon = null;
-      _errorCupon = null;
-      _cuponCtrl.clear();
-    });
-  }
-
   Future<void> _enviar() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
@@ -128,8 +86,6 @@ class _PedidoScreenState extends State<PedidoScreen> {
       return;
     }
 
-    final subtotal = carrito.total;
-    final descuento = _cupon?.descuentoSobre(subtotal) ?? 0;
     final telefono = _telefonoCtrl.text.trim();
     final pedido = Pedido(
       uid: uid,
@@ -137,7 +93,6 @@ class _PedidoScreenState extends State<PedidoScreen> {
       telefono: telefono,
       metodoPago: _metodoPago,
       notas: _notasCtrl.text.trim(),
-      cupon: _cupon?.codigo ?? '',
       items: carrito.items
           .map(
             (item) => ItemPedido(
@@ -148,9 +103,7 @@ class _PedidoScreenState extends State<PedidoScreen> {
             ),
           )
           .toList(),
-      subtotal: subtotal,
-      descuento: descuento,
-      total: subtotal - descuento,
+      total: carrito.total,
       fecha: DateTime.now(),
     );
 
@@ -183,82 +136,9 @@ class _PedidoScreenState extends State<PedidoScreen> {
     }
   }
 
-  String _dinero(double valor) => '\$${valor.toStringAsFixed(2)}';
-
-  Widget _filaResumen(String etiqueta, String valor, {Color? color}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(etiqueta, style: TextStyle(color: color)),
-          Text(valor, style: TextStyle(color: color)),
-        ],
-      ),
-    );
-  }
-
-  Widget _bloqueCupon() {
-    if (_cupon != null) {
-      return Card(
-        color: AppColors.primarioClaro,
-        child: ListTile(
-          leading: const Icon(Icons.sell_outlined, color: AppColors.primario),
-          title: Text('Cupón ${_cupon!.codigo}'),
-          subtitle: Text(
-            '${_cupon!.porcentaje.toStringAsFixed(0)}% de descuento aplicado',
-          ),
-          trailing: IconButton(
-            tooltip: 'Quitar cupón',
-            icon: const Icon(Icons.close),
-            onPressed: _enviando ? null : _quitarCupon,
-          ),
-        ),
-      );
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: TextField(
-            controller: _cuponCtrl,
-            enabled: !_enviando,
-            textCapitalization: TextCapitalization.characters,
-            decoration: InputDecoration(
-              labelText: '¿Tienes un cupón?',
-              prefixIcon: const Icon(Icons.sell_outlined),
-              errorText: _errorCupon,
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: OutlinedButton(
-            onPressed: (_validandoCupon || _enviando) ? null : _aplicarCupon,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 48),
-              foregroundColor: AppColors.primario,
-            ),
-            child: _validandoCupon
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Aplicar'),
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final carrito = context.watch<Carrito>();
-    final subtotal = carrito.total;
-    final descuento = _cupon?.descuentoSobre(subtotal) ?? 0;
-    final total = subtotal - descuento;
 
     return PopScope(
       canPop: !_enviando,
@@ -355,43 +235,26 @@ class _PedidoScreenState extends State<PedidoScreen> {
               style: TextStyle(fontSize: 12, color: AppColors.textoSecundario),
             ),
             const SizedBox(height: AppSpacing.lg),
-            _bloqueCupon(),
-            const SizedBox(height: AppSpacing.lg),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.md),
-                child: Column(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _filaResumen(
-                      'Subtotal (${carrito.totalArticulos} artículos)',
-                      _dinero(subtotal),
-                    ),
-                    if (descuento > 0)
-                      _filaResumen(
-                        'Descuento',
-                        '-${_dinero(descuento)}',
-                        color: Colors.green.shade700,
+                    Text(
+                      'Total (${carrito.totalArticulos} artículos)',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
                       ),
-                    const Divider(),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Total',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          '${_dinero(total)} MXN',
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primario,
-                          ),
-                        ),
-                      ],
+                    ),
+                    Text(
+                      '\$${carrito.total.toStringAsFixed(2)} MXN',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primario,
+                      ),
                     ),
                   ],
                 ),
